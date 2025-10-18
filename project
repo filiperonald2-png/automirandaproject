@@ -1,0 +1,270 @@
+-- GUI_Script_Roblox.lua
+-- LocalScript para colocar em StarterGui (PlayerGui). Cria uma interface que pede um link,
+-- mostra efeito de concluído (verde), depois cobre a tela com um "blue screen" e mostra um progresso de 0% a 100%.
+-- NÃO envia o link para nenhum servidor — se quiser conectar com backend, implemente explicitamente no servidor seguro.
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Criar ScreenGui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "ServerLinkUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+-- Container central
+local container = Instance.new("Frame")
+container.Name = "Container"
+container.AnchorPoint = Vector2.new(0.5, 0.5)
+container.Position = UDim2.new(0.5, 0, 0.45, 0)
+container.Size = UDim2.new(0, 420, 0, 180)
+container.BackgroundTransparency = 0.15
+container.BackgroundColor3 = Color3.fromRGB(28, 28, 30)
+container.BorderSizePixel = 0
+container.Parent = screenGui
+container.ClipsDescendants = true
+
+local uiCorner = Instance.new("UICorner", container)
+uiCorner.CornerRadius = UDim.new(0, 12)
+
+-- Título
+local title = Instance.new("TextLabel")
+title.Name = "Title"
+title.Size = UDim2.new(1, -24, 0, 36)
+title.Position = UDim2.new(0, 12, 0, 12)
+title.BackgroundTransparency = 1
+title.Text = "Cole o link do seu servidor"
+title.TextColor3 = Color3.fromRGB(235,235,235)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = container
+
+-- Caixa de input
+local inputBox = Instance.new("TextBox")
+inputBox.Name = "Input"
+inputBox.Size = UDim2.new(1, -24, 0, 40)
+inputBox.Position = UDim2.new(0, 12, 0, 56)
+inputBox.PlaceholderText = "https://seuservidor.ex:porta"
+inputBox.Text = ""
+inputBox.TextWrapped = false
+inputBox.TextWrapped = false
+inputBox.TextColor3 = Color3.fromRGB(220,220,220)
+inputBox.BackgroundColor3 = Color3.fromRGB(20,20,22)
+inputBox.BorderSizePixel = 0
+inputBox.ClearTextOnFocus = false
+inputBox.Font = Enum.Font.Gotham
+inputBox.TextSize = 16
+inputBox.Parent = container
+local inputCorner = Instance.new("UICorner", inputBox)
+inputCorner.CornerRadius = UDim.new(0,8)
+
+-- Botão de enviar
+local submitBtn = Instance.new("TextButton")
+submitBtn.Name = "Submit"
+submitBtn.Size = UDim2.new(0, 120, 0, 36)
+submitBtn.Position = UDim2.new(1, -132, 1, -48)
+submitBtn.AnchorPoint = Vector2.new(0, 0)
+submitBtn.Text = "Conectar"
+submitBtn.Font = Enum.Font.GothamBold
+submitBtn.TextSize = 16
+submitBtn.TextColor3 = Color3.fromRGB(240,240,240)
+submitBtn.BackgroundColor3 = Color3.fromRGB(60,60,64)
+submitBtn.BorderSizePixel = 0
+submitBtn.Parent = container
+local submitCorner = Instance.new("UICorner", submitBtn)
+submitCorner.CornerRadius = UDim.new(0,8)
+
+-- Indicador de estado (texto pequeno)
+local status = Instance.new("TextLabel")
+status.Name = "Status"
+status.Size = UDim2.new(1, -24, 0, 18)
+status.Position = UDim2.new(0, 12, 1, -30)
+status.BackgroundTransparency = 1
+status.Text = ""
+status.Font = Enum.Font.Gotham
+status.TextSize = 14
+status.TextColor3 = Color3.fromRGB(200,200,200)
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.Parent = container
+
+-- Função utilitária: anima cor do botão (efeito hover/press)
+local function tweenObject(obj, props, duration, style, dir)
+	local ti = TweenInfo.new(duration or 0.25, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out)
+	local tw = TweenService:Create(obj, ti, props)
+	tw:Play()
+	return tw
+end
+
+-- Tela azul full-screen (inicialmente invisível)
+local blueScreen = Instance.new("Frame")
+blueScreen.Name = "BlueScreen"
+blueScreen.Size = UDim2.new(1,0,1,0)
+blueScreen.Position = UDim2.new(0,0,0,0)
+blueScreen.BackgroundColor3 = Color3.fromRGB(22, 120, 255)
+blueScreen.BackgroundTransparency = 1
+blueScreen.Visible = true
+blueScreen.Parent = screenGui
+local blueCorner = Instance.new("UICorner", blueScreen)
+blueCorner.CornerRadius = UDim.new(0,0)
+
+-- Texto grande no centro da blue screen
+local blueText = Instance.new("TextLabel")
+blueText.Size = UDim2.new(1,0,0,80)
+blueText.Position = UDim2.new(0,0,0.25,0)
+blueText.BackgroundTransparency = 1
+blueText.Text = ""
+blueText.Font = Enum.Font.GothamBold
+blueText.TextSize = 24
+blueText.TextColor3 = Color3.fromRGB(255,255,255)
+blueText.TextYAlignment = Enum.TextYAlignment.Top
+blueText.Parent = blueScreen
+
+-- Barra de progresso container
+local progressContainer = Instance.new("Frame")
+progressContainer.Size = UDim2.new(0.8,0,0,20)
+progressContainer.Position = UDim2.new(0.1,0,0.6,0)
+progressContainer.BackgroundColor3 = Color3.fromRGB(255,255,255)
+progressContainer.BackgroundTransparency = 0.9
+progressContainer.BorderSizePixel = 0
+progressContainer.AnchorPoint = Vector2.new(0,0)
+progressContainer.Parent = blueScreen
+local pcCorner = Instance.new("UICorner", progressContainer)
+pcCorner.CornerRadius = UDim.new(0,10)
+
+-- Barra que enche
+local progressBar = Instance.new("Frame")
+progressBar.Size = UDim2.new(0,0,1,0)
+progressBar.Position = UDim2.new(0,0,0,0)
+progressBar.BackgroundColor3 = Color3.fromRGB(255,255,255)
+progressBar.BorderSizePixel = 0
+progressBar.Parent = progressContainer
+local pbCorner = Instance.new("UICorner", progressBar)
+pbCorner.CornerRadius = UDim.new(0,10)
+
+-- Texto percentual
+local percentText = Instance.new("TextLabel")
+percentText.Size = UDim2.new(0.2,0,0,20)
+percentText.Position = UDim2.new(0.4,0,0.64,0)
+percentText.BackgroundTransparency = 1
+percentText.Text = "0%"
+percentText.Font = Enum.Font.GothamBold
+percentText.TextSize = 16
+percentText.TextColor3 = Color3.fromRGB(255,255,255)
+percentText.Parent = blueScreen
+
+-- Efeito de "concluído" (ícone verde que aparece ao lado do input)
+local check = Instance.new("TextLabel")
+check.Size = UDim2.new(0,28,0,28)
+check.Position = UDim2.new(1, -48, 0.35, -14)
+check.BackgroundColor3 = Color3.fromRGB(0,170,80)
+check.Text = "✓"
+check.TextColor3 = Color3.fromRGB(255,255,255)
+check.Font = Enum.Font.GothamBold
+check.TextSize = 18
+check.Visible = false
+check.BorderSizePixel = 0
+check.Parent = container
+local checkCorner = Instance.new("UICorner", check)
+checkCorner.CornerRadius = UDim.new(0,6)
+
+-- Função para "validar" o link (aqui apenas checagem simples)
+local function isValidLink(text)
+	if not text or text == "" then return false end
+	-- checagem simples: começa com http(s) ou não — você pode adaptar
+	if string.match(text, "^https?://") then
+		return true
+	end
+	return false
+end
+
+-- Função para iniciar sequence: mostrar conclusão, depois blue screen e progresso
+local function startSequence(link)
+	-- mostrar status
+	status.Text = "Validando..."
+	-- validação simples
+	if not isValidLink(link) then
+		status.Text = "Link inválido. Use https://"
+		-- anima botão vermelho curto
+		tweenObject(submitBtn, {BackgroundColor3 = Color3.fromRGB(160,40,40)}, 0.18)
+		wait(0.6)
+		tweenObject(submitBtn, {BackgroundColor3 = Color3.fromRGB(60,60,64)}, 0.25)
+		return
+	end
+
+	-- mostrar check verde
+	check.Visible = true
+	check.TextTransparency = 1
+	check.BackgroundTransparency = 1
+	status.Text = "Concluído"
+	-- anima o check (fade in + pop)
+	check.BackgroundTransparency = 0
+	local pop = TweenService:Create(check, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {TextTransparency = 0})
+	pop:Play()
+
+	wait(0.6)
+	-- abrir blue screen com transição suave
+	local fadeIn = TweenService:Create(blueScreen, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 0})
+	fadeIn:Play()
+	-- mostrar texto e efeitos "cleans"
+	blueText.Text = "Processando conexão..."
+	-- animar barra de progresso de 0 a 100 (demorado, como pediu)
+	percentText.Text = "0%"
+	progressBar.Size = UDim2.new(0,0,1,0)
+
+	-- tempo total aproximado (em segundos). Você pode ajustar para ficar mais demorado.
+	local totalTime = 12 -- duração total do progresso
+	local steps = 100
+	local waitPer = totalTime / steps
+
+	for i = 1, steps do
+		local pct = i
+		percentText.Text = tostring(pct) .. "%"
+		local newX = UDim2.new(pct/100, 0, 1, 0)
+		-- tween para suavizar cada passo
+		local t = TweenService:Create(progressBar, TweenInfo.new(waitPer * 0.9, Enum.EasingStyle.Linear, Enum.EasingDirection.Out), {Size = newX})
+		t:Play()
+		wait(waitPer)
+	end
+
+	-- quando chegar a 100%, exibe mensagem final e mantém a blue screen por um tempo
+	blueText.Text = "Concluído. Pronto para testes."
+	wait(1.4)
+	-- aqui você pode manter a blueScreen, ou retirar com tween
+	-- Exemplo: deixar por mais 2 segundos e depois desaparecer
+	wait(2)
+	local fadeOut = TweenService:Create(blueScreen, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1})
+	fadeOut:Play()
+	wait(0.65)
+	status.Text = ""
+	check.Visible = false
+end
+
+-- Conectar botão
+submitBtn.MouseButton1Click:Connect(function()
+	local link = inputBox.Text
+	startSequence(link)
+end)
+
+-- Pequenas interações visuais
+submitBtn.MouseEnter:Connect(function()
+	tweenObject(submitBtn, {BackgroundColor3 = Color3.fromRGB(84,84,92)}, 0.18)
+end)
+submitBtn.MouseLeave:Connect(function()
+	tweenObject(submitBtn, {BackgroundColor3 = Color3.fromRGB(60,60,64)}, 0.18)
+end)
+
+-- Dica: para testar rápido sem colar, pressione Enter no input
+inputBox.FocusLost:Connect(function(enterPressed)
+	if enterPressed then
+		submitBtn:CaptureFocus()
+		submitBtn:ReleaseFocus()
+		local link = inputBox.Text
+		startSequence(link)
+	end
+end)
+
+-- Fim do script
+print("ServerLinkUI carregado para ", player.Name)
